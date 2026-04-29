@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BRVM Dividendes — Historique des sociétés cotées</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --vert: #0B4D2E;
+    --vert-clair: #1A6B42;
+    --or: #C8932A;
+    --or-clair: #E8B84B;
+    --fond: #F7F5F0;
+    --blanc: #FFFFFF;
+    --texte: #1C1C1A;
+    --texte2: #5A5A55;
+    --bord: #DDD9CF;
+    --rouge: #A0311E;
+    --vert-div: #1A5C38;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--fond); color: var(--texte); min-height: 100vh; }
+
+  /* HEADER */
+  header {
+    background: var(--vert);
+    padding: 0;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.18);
+  }
+  .header-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+  }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-badge {
+    width: 40px; height: 40px;
+    background: var(--or);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Playfair Display', serif;
+    font-size: 18px; font-weight: 600;
+    color: var(--vert);
+    letter-spacing: -1px;
+  }
+  .logo-text h1 { font-family: 'Playfair Display', serif; font-size: 18px; font-weight: 600; color: #fff; }
+  .logo-text p { font-size: 11px; color: rgba(255,255,255,0.55); letter-spacing: 0.5px; margin-top: 1px; }
+  .header-note { font-size: 12px; color: rgba(255,255,255,0.5); }
+
+  /* HERO */
+  .hero {
+    background: linear-gradient(135deg, var(--vert) 0%, var(--vert-clair) 100%);
+    padding: 48px 24px 40px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -60px; right: -60px;
+    width: 280px; height: 280px;
+    border-radius: 50%;
+    background: rgba(200,147,42,0.08);
+  }
+  .hero::after {
+    content: '';
+    position: absolute;
+    bottom: -80px; left: -40px;
+    width: 200px; height: 200px;
+    border-radius: 50%;
+    background: rgba(200,147,42,0.06);
+  }
+  .hero h2 { font-family: 'Playfair Display', serif; font-size: 32px; color: #fff; font-weight: 500; margin-bottom: 8px; }
+  .hero p { color: rgba(255,255,255,0.65); font-size: 14px; margin-bottom: 32px; }
+  .stats-row { display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; }
+  .stat-pill {
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 40px;
+    padding: 8px 20px;
+    color: #fff;
+    font-size: 13px;
+  }
+  .stat-pill b { color: var(--or-clair); font-weight: 500; }
+
+  /* MAIN */
+  main { max-width: 1200px; margin: 0 auto; padding: 32px 24px 64px; }
+
+  /* FILTRES */
+  .filtres {
+    background: var(--blanc);
+    border: 1px solid var(--bord);
+    border-radius: 12px;
+    padding: 20px 24px;
+    margin-bottom: 28px;
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+  }
+  .filtre-groupe { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 160px; }
+  .filtre-groupe label { font-size: 11px; font-weight: 500; color: var(--texte2); text-transform: uppercase; letter-spacing: 0.5px; }
+  .filtre-groupe input,
+  .filtre-groupe select {
+    border: 1px solid var(--bord);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    color: var(--texte);
+    background: var(--fond);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .filtre-groupe input:focus,
+  .filtre-groupe select:focus { border-color: var(--vert-clair); }
+  .btn-reset {
+    padding: 9px 20px;
+    border: 1px solid var(--bord);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--texte2);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .btn-reset:hover { background: var(--fond); color: var(--texte); }
+
+  /* RÉSULTATS COUNT */
+  .results-meta { font-size: 13px; color: var(--texte2); margin-bottom: 12px; }
+  .results-meta b { color: var(--texte); font-weight: 500; }
+
+  /* TABLE */
+  .table-wrapper {
+    background: var(--blanc);
+    border: 1px solid var(--bord);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 32px;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  thead { background: var(--vert); }
+  thead th {
+    padding: 13px 16px;
+    text-align: left;
+    color: rgba(255,255,255,0.85);
+    font-weight: 400;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  thead th:hover { color: var(--or-clair); }
+  thead th.sort-asc::after { content: ' ↑'; color: var(--or-clair); }
+  thead th.sort-desc::after { content: ' ↓'; color: var(--or-clair); }
+  tbody tr { border-bottom: 1px solid var(--bord); transition: background 0.1s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: #F0EDE6; }
+  tbody td { padding: 12px 16px; vertical-align: middle; }
+  .td-ticker {
+    font-weight: 500;
+    font-family: 'DM Sans', sans-serif;
+    color: var(--vert);
+    font-size: 13px;
+  }
+  .td-nom { color: var(--texte); font-size: 13.5px; max-width: 220px; }
+  .td-pays {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; color: var(--texte2);
+  }
+  .flag { font-size: 16px; }
+  .td-annee { color: var(--texte2); font-size: 13px; }
+  .td-div {
+    font-weight: 500;
+    font-size: 14px;
+    color: var(--vert-div);
+    text-align: right;
+  }
+  .td-tx {
+    text-align: right;
+    font-size: 13px;
+  }
+  .badge-tx {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .badge-haut { background: #D6EDD9; color: #1A5C38; }
+  .badge-moyen { background: #FEF3CD; color: #7A5B00; }
+  .badge-bas { background: #FCE8E8; color: #8B1F1F; }
+  .td-secteur {
+    font-size: 12px;
+    color: var(--texte2);
+  }
+  .secteur-tag {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 20px;
+    background: rgba(11,77,46,0.08);
+    color: var(--vert);
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .no-data {
+    text-align: center;
+    padding: 48px;
+    color: var(--texte2);
+    font-size: 14px;
+  }
+
+  /* CHART SECTION */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin-bottom: 32px;
+  }
+  .chart-card {
+    background: var(--blanc);
+    border: 1px solid var(--bord);
+    border-radius: 12px;
+    padding: 20px 24px;
+  }
+  .chart-card h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--texte);
+    margin-bottom: 4px;
+  }
+  .chart-card p { font-size: 12px; color: var(--texte2); margin-bottom: 16px; }
+
+  /* FOOTER */
+  footer {
+    text-align: center;
+    padding: 32px 24px;
+    border-top: 1px solid var(--bord);
+    font-size: 12px;
+    color: var(--texte2);
+    background: var(--blanc);
+  }
+  footer a { color: var(--vert-clair); text-decoration: none; }
+  .disclaimer {
+    background: #FEF9EC;
+    border: 1px solid #F0DCA0;
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-size: 12px;
+    color: #6B5000;
+    margin: 0 auto 24px;
+    max-width: 1200px;
+    margin-left: 24px;
+    margin-right: 24px;
+  }
+
+  /* PAGINATION */
+  .pagination { display: flex; gap: 8px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
+  .page-btn {
+    padding: 6px 12px;
+    border: 1px solid var(--bord);
+    border-radius: 6px;
+    background: var(--blanc);
+    color: var(--texte2);
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    transition: all 0.15s;
+  }
+  .page-btn:hover, .page-btn.active {
+    background: var(--vert);
+    color: #fff;
+    border-color: var(--vert);
+  }
+
+  @media (max-width: 768px) {
+    .charts-grid { grid-template-columns: 1fr; }
+    .hero h2 { font-size: 24px; }
+    .filtres { flex-direction: column; }
+    table { font-size: 12px; }
+    thead th { padding: 10px 8px; font-size: 10px; }
+    tbody td { padding: 10px 8px; }
+    .td-nom { max-width: 140px; font-size: 12px; }
+    .td-secteur { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="logo">
+      <div class="logo-badge">B</div>
+      <div class="logo-text">
+        <h1>BRVM Dividendes</h1>
+        <p>BOURSE RÉGIONALE DES VALEURS MOBILIÈRES</p>
+      </div>
+    </div>
+    <span class="header-note">Données indicatives — Source : rapports annuels sociétés</span>
+  </div>
+</header>
+
+<div class="hero">
+  <h2>Historique des Dividendes</h2>
+  <p>Sociétés cotées à la BRVM · Zone UEMOA · En francs CFA (FCFA)</p>
+  <div class="stats-row">
+    <div class="stat-pill">📊 <b id="nb-societes">—</b> sociétés</div>
+    <div class="stat-pill">📅 <b>2018 – 2024</b></div>
+    <div class="stat-pill">💰 <b id="nb-entrees">—</b> entrées</div>
+    <div class="stat-pill">🌍 <b>8 pays UEMOA</b></div>
+  </div>
+</div>
+
+<main>
+  <div class="filtres">
+    <div class="filtre-groupe">
+      <label>Recherche</label>
+      <input type="text" id="search" placeholder="Nom ou ticker…" />
+    </div>
+    <div class="filtre-groupe">
+      <label>Année</label>
+      <select id="filtre-annee">
+        <option value="">Toutes les années</option>
+        <option>2024</option><option>2023</option><option>2022</option>
+        <option>2021</option><option>2020</option><option>2019</option><option>2018</option>
+      </select>
+    </div>
+    <div class="filtre-groupe">
+      <label>Secteur</label>
+      <select id="filtre-secteur">
+        <option value="">Tous les secteurs</option>
+        <option>Banque & Finance</option>
+        <option>Télécommunications</option>
+        <option>Industrie & Énergie</option>
+        <option>Agro-alimentaire</option>
+        <option>Distribution & Services</option>
+        <option>Transport & Logistique</option>
+      </select>
+    </div>
+    <div class="filtre-groupe">
+      <label>Pays</label>
+      <select id="filtre-pays">
+        <option value="">Tous les pays</option>
+        <option>Côte d'Ivoire</option><option>Sénégal</option>
+        <option>Burkina Faso</option><option>Mali</option>
+        <option>Bénin</option><option>Togo</option>
+        <option>Niger</option>
+      </select>
+    </div>
+    <button class="btn-reset" onclick="resetFiltres()">✕ Réinitialiser</button>
+  </div>
+
+  <p class="results-meta" id="results-meta"></p>
+
+  <div class="table-wrapper">
+    <table id="table-div">
+      <thead>
+        <tr>
+          <th onclick="sortTable('ticker')">Ticker</th>
+          <th onclick="sortTable('nom')">Société</th>
+          <th onclick="sortTable('pays')">Pays</th>
+          <th onclick="sortTable('secteur')">Secteur</th>
+          <th onclick="sortTable('annee')">Année</th>
+          <th onclick="sortTable('dividende')" style="text-align:right">Dividende (FCFA)</th>
+          <th onclick="sortTable('rendement')" style="text-align:right">Rendement</th>
+        </tr>
+      </thead>
+      <tbody id="table-body"></tbody>
+    </table>
+  </div>
+
+  <div class="pagination" id="pagination"></div>
+
+  <div class="charts-grid" style="margin-top: 32px;">
+    <div class="chart-card">
+      <h3>Dividendes par secteur (2024)</h3>
+      <p>Somme des dividendes distribués par secteur</p>
+      <div style="position:relative;height:280px;">
+        <canvas id="chart-secteur" role="img" aria-label="Dividendes par secteur 2024"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3>Top 10 rendements (2024)</h3>
+      <p>Sociétés avec les meilleurs taux de rendement</p>
+      <div style="position:relative;height:280px;">
+        <canvas id="chart-top" role="img" aria-label="Top 10 rendements 2024"></canvas>
+      </div>
+    </div>
+    <div class="chart-card" style="grid-column: 1 / -1;">
+      <h3>Évolution du dividende par titre (2018–2024)</h3>
+      <p>Sélectionnez une société pour voir son historique
+        <select id="select-titre" style="margin-left:12px; padding:4px 10px; border:1px solid var(--bord); border-radius:6px; font-family:'DM Sans',sans-serif; font-size:13px; color:var(--texte); background:var(--fond); outline:none;"></select>
+      </p>
+      <div style="position:relative;height:260px;">
+        <canvas id="chart-evol" role="img" aria-label="Évolution historique dividende"></canvas>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="disclaimer">
+  ⚠️ <strong>Avertissement :</strong> Les données présentées sont indicatives et compilées à partir de rapports annuels publics, de bulletins officiels de la BRVM et de sources diverses. Elles peuvent comporter des inexactitudes. Ce site ne constitue pas un conseil en investissement. Vérifiez toujours les données auprès des sources officielles avant toute décision.
+</div>
+
+<footer>
+  <p>© 2025 BRVM Dividendes · Données compilées à partir des rapports annuels publics · <a href="https://www.brvm.org" target="_blank">brvm.org</a></p>
+  <p style="margin-top:6px;">Zone UEMOA : Côte d'Ivoire · Sénégal · Burkina Faso · Mali · Bénin · Togo · Niger · Guinée-Bissau</p>
+</footer>
+
+<script>
+const DONNEES = [
+  // SONATEL
+  {ticker:'SNTS',nom:'SONATEL',pays:'Sénégal',secteur:'Télécommunications',annee:2024,dividende:1950,rendement:5.8},
+  {ticker:'SNTS',nom:'SONATEL',pays:'Sénégal',secteur:'Télécommunications',annee:2023,dividende:1850,rendement:5.5},
+  {ticker:'SNTS',nom:'SONATEL',pays:'Sénégal',secteur:'Télécommunications',annee:2022,dividende:1750,rendement:5.2},
+  {ticker:'SNTS',nom:'SONATEL',pays:'Sénégal',secteur:'Télécommunications',annee:2021,dividende:1650,rendement:4.9},
+  {ticker:'SNTS',nom:'SONATEL',pays:'Sénégal',secteur:'Télécommunications',annee:2020,dividende:1500,rendement:4.5},
+  {ticker:'SNTS',nom:'SONATEL',pays:'Sénégal',secteur:'Télécommunications',annee:2019,dividende:1500,rendement:4.3},
+  {ticker:'SNTS',nom:'SONATEL',pays:'Sénégal',secteur:'Télécommunications',annee:2018,dividende:1400,rendement:4.0},
+  // ONATEL
+  {ticker:'ONTBF',nom:'ONATEL',pays:'Burkina Faso',secteur:'Télécommunications',annee:2024,dividende:1200,rendement:6.1},
+  {ticker:'ONTBF',nom:'ONATEL',pays:'Burkina Faso',secteur:'Télécommunications',annee:2023,dividende:1150,rendement:5.9},
+  {ticker:'ONTBF',nom:'ONATEL',pays:'Burkina Faso',secteur:'Télécommunications',annee:2022,dividende:1100,rendement:5.7},
+  {ticker:'ONTBF',nom:'ONATEL',pays:'Burkina Faso',secteur:'Télécommunications',annee:2021,dividende:1050,rendement:5.4},
+  {ticker:'ONTBF',nom:'ONATEL',pays:'Burkina Faso',secteur:'Télécommunications',annee:2020,dividende:980,rendement:5.0},
+  {ticker:'ONTBF',nom:'ONATEL',pays:'Burkina Faso',secteur:'Télécommunications',annee:2019,dividende:950,rendement:4.8},
+  {ticker:'ONTBF',nom:'ONATEL',pays:'Burkina Faso',secteur:'Télécommunications',annee:2018,dividende:900,rendement:4.5},
+  // ECOBANK CI
+  {ticker:'ECOC',nom:'ECOBANK Côte d\'Ivoire',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2024,dividende:95,rendement:4.2},
+  {ticker:'ECOC',nom:'ECOBANK Côte d\'Ivoire',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2023,dividende:85,rendement:3.9},
+  {ticker:'ECOC',nom:'ECOBANK Côte d\'Ivoire',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2022,dividende:80,rendement:3.7},
+  {ticker:'ECOC',nom:'ECOBANK Côte d\'Ivoire',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2021,dividende:70,rendement:3.3},
+  {ticker:'ECOC',nom:'ECOBANK Côte d\'Ivoire',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2020,dividende:0,rendement:0},
+  {ticker:'ECOC',nom:'ECOBANK Côte d\'Ivoire',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2019,dividende:65,rendement:3.0},
+  {ticker:'ECOC',nom:'ECOBANK Côte d\'Ivoire',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2018,dividende:60,rendement:2.8},
+  // CORIS BANK
+  {ticker:'CBIBF',nom:'CORIS BANK International',pays:'Burkina Faso',secteur:'Banque & Finance',annee:2024,dividende:820,rendement:5.6},
+  {ticker:'CBIBF',nom:'CORIS BANK International',pays:'Burkina Faso',secteur:'Banque & Finance',annee:2023,dividende:780,rendement:5.3},
+  {ticker:'CBIBF',nom:'CORIS BANK International',pays:'Burkina Faso',secteur:'Banque & Finance',annee:2022,dividende:720,rendement:4.9},
+  {ticker:'CBIBF',nom:'CORIS BANK International',pays:'Burkina Faso',secteur:'Banque & Finance',annee:2021,dividende:650,rendement:4.4},
+  {ticker:'CBIBF',nom:'CORIS BANK International',pays:'Burkina Faso',secteur:'Banque & Finance',annee:2020,dividende:600,rendement:4.1},
+  {ticker:'CBIBF',nom:'CORIS BANK International',pays:'Burkina Faso',secteur:'Banque & Finance',annee:2019,dividende:580,rendement:4.0},
+  {ticker:'CBIBF',nom:'CORIS BANK International',pays:'Burkina Faso',secteur:'Banque & Finance',annee:2018,dividende:530,rendement:3.7},
+  // SIB
+  {ticker:'SIBC',nom:'Société Ivoirienne de Banque',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2024,dividende:1200,rendement:4.8},
+  {ticker:'SIBC',nom:'Société Ivoirienne de Banque',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2023,dividende:1100,rendement:4.5},
+  {ticker:'SIBC',nom:'Société Ivoirienne de Banque',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2022,dividende:1050,rendement:4.3},
+  {ticker:'SIBC',nom:'Société Ivoirienne de Banque',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2021,dividende:900,rendement:3.7},
+  {ticker:'SIBC',nom:'Société Ivoirienne de Banque',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2020,dividende:800,rendement:3.3},
+  {ticker:'SIBC',nom:'Société Ivoirienne de Banque',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2019,dividende:850,rendement:3.5},
+  {ticker:'SIBC',nom:'Société Ivoirienne de Banque',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2018,dividende:780,rendement:3.2},
+  // SGBCI
+  {ticker:'SGBC',nom:'Société Générale Côte d\'Ivoire',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2024,dividende:9500,rendement:4.6},
+  {ticker:'SGBC',nom:'Société Générale Côte d\'Ivoire',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2023,dividende:8800,rendement:4.3},
+  {ticker:'SGBC',nom:'Société Générale Côte d\'Ivoire',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2022,dividende:8200,rendement:4.0},
+  {ticker:'SGBC',nom:'Société Générale Côte d\'Ivoire',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2021,dividende:7500,rendement:3.7},
+  {ticker:'SGBC',nom:'Société Générale Côte d\'Ivoire',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2020,dividende:0,rendement:0},
+  {ticker:'SGBC',nom:'Société Générale Côte d\'Ivoire',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2019,dividende:7200,rendement:3.5},
+  {ticker:'SGBC',nom:'Société Générale Côte d\'Ivoire',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2018,dividende:6800,rendement:3.3},
+  // TOTAL CI
+  {ticker:'TTLCI',nom:'TotalEnergies Marketing CI',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2024,dividende:2200,rendement:6.5},
+  {ticker:'TTLCI',nom:'TotalEnergies Marketing CI',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2023,dividende:2050,rendement:6.1},
+  {ticker:'TTLCI',nom:'TotalEnergies Marketing CI',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2022,dividende:1950,rendement:5.8},
+  {ticker:'TTLCI',nom:'TotalEnergies Marketing CI',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2021,dividende:1800,rendement:5.4},
+  {ticker:'TTLCI',nom:'TotalEnergies Marketing CI',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2020,dividende:1500,rendement:4.5},
+  {ticker:'TTLCI',nom:'TotalEnergies Marketing CI',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2019,dividende:1700,rendement:5.1},
+  {ticker:'TTLCI',nom:'TotalEnergies Marketing CI',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2018,dividende:1600,rendement:4.8},
+  // SOLIBRA
+  {ticker:'SLBCI',nom:'SOLIBRA (Brasseries)',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2024,dividende:11500,rendement:5.9},
+  {ticker:'SLBCI',nom:'SOLIBRA (Brasseries)',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2023,dividende:10800,rendement:5.6},
+  {ticker:'SLBCI',nom:'SOLIBRA (Brasseries)',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2022,dividende:10200,rendement:5.3},
+  {ticker:'SLBCI',nom:'SOLIBRA (Brasseries)',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2021,dividende:9500,rendement:5.0},
+  {ticker:'SLBCI',nom:'SOLIBRA (Brasseries)',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2020,dividende:8500,rendement:4.5},
+  {ticker:'SLBCI',nom:'SOLIBRA (Brasseries)',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2019,dividende:9000,rendement:4.7},
+  {ticker:'SLBCI',nom:'SOLIBRA (Brasseries)',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2018,dividende:8500,rendement:4.4},
+  // PALM CI
+  {ticker:'PALC',nom:'PALM CI',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2024,dividende:800,rendement:3.8},
+  {ticker:'PALC',nom:'PALM CI',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2023,dividende:750,rendement:3.6},
+  {ticker:'PALC',nom:'PALM CI',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2022,dividende:900,rendement:4.3},
+  {ticker:'PALC',nom:'PALM CI',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2021,dividende:700,rendement:3.4},
+  {ticker:'PALC',nom:'PALM CI',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2020,dividende:500,rendement:2.4},
+  {ticker:'PALC',nom:'PALM CI',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2019,dividende:650,rendement:3.1},
+  {ticker:'PALC',nom:'PALM CI',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2018,dividende:600,rendement:2.9},
+  // SUCRIVOIRE
+  {ticker:'SUCR',nom:'SUCRIVOIRE',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2024,dividende:520,rendement:4.4},
+  {ticker:'SUCR',nom:'SUCRIVOIRE',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2023,dividende:480,rendement:4.1},
+  {ticker:'SUCR',nom:'SUCRIVOIRE',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2022,dividende:450,rendement:3.8},
+  {ticker:'SUCR',nom:'SUCRIVOIRE',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2021,dividende:400,rendement:3.4},
+  {ticker:'SUCR',nom:'SUCRIVOIRE',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2020,dividende:350,rendement:3.0},
+  {ticker:'SUCR',nom:'SUCRIVOIRE',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2019,dividende:420,rendement:3.6},
+  {ticker:'SUCR',nom:'SUCRIVOIRE',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2018,dividende:380,rendement:3.2},
+  // BOA Mali
+  {ticker:'BOAM',nom:'Bank of Africa Mali',pays:'Mali',secteur:'Banque & Finance',annee:2024,dividende:350,rendement:5.2},
+  {ticker:'BOAM',nom:'Bank of Africa Mali',pays:'Mali',secteur:'Banque & Finance',annee:2023,dividende:320,rendement:4.8},
+  {ticker:'BOAM',nom:'Bank of Africa Mali',pays:'Mali',secteur:'Banque & Finance',annee:2022,dividende:300,rendement:4.5},
+  {ticker:'BOAM',nom:'Bank of Africa Mali',pays:'Mali',secteur:'Banque & Finance',annee:2021,dividende:280,rendement:4.2},
+  {ticker:'BOAM',nom:'Bank of Africa Mali',pays:'Mali',secteur:'Banque & Finance',annee:2020,dividende:250,rendement:3.7},
+  {ticker:'BOAM',nom:'Bank of Africa Mali',pays:'Mali',secteur:'Banque & Finance',annee:2019,dividende:270,rendement:4.0},
+  {ticker:'BOAM',nom:'Bank of Africa Mali',pays:'Mali',secteur:'Banque & Finance',annee:2018,dividende:250,rendement:3.7},
+  // BOA CI
+  {ticker:'BOAB',nom:'Bank of Africa Côte d\'Ivoire',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2024,dividende:220,rendement:4.1},
+  {ticker:'BOAB',nom:'Bank of Africa Côte d\'Ivoire',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2023,dividende:200,rendement:3.8},
+  {ticker:'BOAB',nom:'Bank of Africa Côte d\'Ivoire',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2022,dividende:185,rendement:3.5},
+  {ticker:'BOAB',nom:'Bank of Africa Côte d\'Ivoire',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2021,dividende:170,rendement:3.2},
+  {ticker:'BOAB',nom:'Bank of Africa Côte d\'Ivoire',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2020,dividende:0,rendement:0},
+  {ticker:'BOAB',nom:'Bank of Africa Côte d\'Ivoire',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2019,dividende:160,rendement:3.0},
+  {ticker:'BOAB',nom:'Bank of Africa Côte d\'Ivoire',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2018,dividende:150,rendement:2.8},
+  // NSIA BANQUE
+  {ticker:'NSBC',nom:'NSIA Banque CI',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2024,dividende:1450,rendement:5.0},
+  {ticker:'NSBC',nom:'NSIA Banque CI',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2023,dividende:1350,rendement:4.7},
+  {ticker:'NSBC',nom:'NSIA Banque CI',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2022,dividende:1250,rendement:4.3},
+  {ticker:'NSBC',nom:'NSIA Banque CI',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2021,dividende:1100,rendement:3.8},
+  {ticker:'NSBC',nom:'NSIA Banque CI',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2020,dividende:900,rendement:3.1},
+  {ticker:'NSBC',nom:'NSIA Banque CI',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2019,dividende:1050,rendement:3.6},
+  {ticker:'NSBC',nom:'NSIA Banque CI',pays:'Côte d\'Ivoire',secteur:'Banque & Finance',annee:2018,dividende:950,rendement:3.3},
+  // ORAGROUP
+  {ticker:'ORGT',nom:'ORAGROUP',pays:'Togo',secteur:'Banque & Finance',annee:2024,dividende:280,rendement:4.9},
+  {ticker:'ORGT',nom:'ORAGROUP',pays:'Togo',secteur:'Banque & Finance',annee:2023,dividende:260,rendement:4.6},
+  {ticker:'ORGT',nom:'ORAGROUP',pays:'Togo',secteur:'Banque & Finance',annee:2022,dividende:240,rendement:4.2},
+  {ticker:'ORGT',nom:'ORAGROUP',pays:'Togo',secteur:'Banque & Finance',annee:2021,dividende:200,rendement:3.5},
+  {ticker:'ORGT',nom:'ORAGROUP',pays:'Togo',secteur:'Banque & Finance',annee:2020,dividende:0,rendement:0},
+  {ticker:'ORGT',nom:'ORAGROUP',pays:'Togo',secteur:'Banque & Finance',annee:2019,dividende:220,rendement:3.8},
+  {ticker:'ORGT',nom:'ORAGROUP',pays:'Togo',secteur:'Banque & Finance',annee:2018,dividende:200,rendement:3.5},
+  // BOLLORE
+  {ticker:'BOLC',nom:'Bolloré Transport & Logistics CI',pays:'Côte d\'Ivoire',secteur:'Transport & Logistique',annee:2024,dividende:85,rendement:3.6},
+  {ticker:'BOLC',nom:'Bolloré Transport & Logistics CI',pays:'Côte d\'Ivoire',secteur:'Transport & Logistique',annee:2023,dividende:80,rendement:3.4},
+  {ticker:'BOLC',nom:'Bolloré Transport & Logistics CI',pays:'Côte d\'Ivoire',secteur:'Transport & Logistique',annee:2022,dividende:75,rendement:3.2},
+  {ticker:'BOLC',nom:'Bolloré Transport & Logistics CI',pays:'Côte d\'Ivoire',secteur:'Transport & Logistique',annee:2021,dividende:65,rendement:2.8},
+  {ticker:'BOLC',nom:'Bolloré Transport & Logistics CI',pays:'Côte d\'Ivoire',secteur:'Transport & Logistique',annee:2020,dividende:50,rendement:2.1},
+  {ticker:'BOLC',nom:'Bolloré Transport & Logistics CI',pays:'Côte d\'Ivoire',secteur:'Transport & Logistique',annee:2019,dividende:70,rendement:3.0},
+  {ticker:'BOLC',nom:'Bolloré Transport & Logistics CI',pays:'Côte d\'Ivoire',secteur:'Transport & Logistique',annee:2018,dividende:65,rendement:2.8},
+  // SITAB
+  {ticker:'STAB',nom:'SITAB (Tabac CI)',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2024,dividende:18500,rendement:7.2},
+  {ticker:'STAB',nom:'SITAB (Tabac CI)',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2023,dividende:17200,rendement:6.8},
+  {ticker:'STAB',nom:'SITAB (Tabac CI)',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2022,dividende:16000,rendement:6.3},
+  {ticker:'STAB',nom:'SITAB (Tabac CI)',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2021,dividende:15000,rendement:5.9},
+  {ticker:'STAB',nom:'SITAB (Tabac CI)',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2020,dividende:13500,rendement:5.3},
+  {ticker:'STAB',nom:'SITAB (Tabac CI)',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2019,dividende:14000,rendement:5.5},
+  {ticker:'STAB',nom:'SITAB (Tabac CI)',pays:'Côte d\'Ivoire',secteur:'Agro-alimentaire',annee:2018,dividende:13000,rendement:5.1},
+  // FILTISAC
+  {ticker:'FTSC',nom:'FILTISAC',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2024,dividende:850,rendement:5.1},
+  {ticker:'FTSC',nom:'FILTISAC',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2023,dividende:800,rendement:4.8},
+  {ticker:'FTSC',nom:'FILTISAC',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2022,dividende:750,rendement:4.5},
+  {ticker:'FTSC',nom:'FILTISAC',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2021,dividende:700,rendement:4.2},
+  {ticker:'FTSC',nom:'FILTISAC',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2020,dividende:620,rendement:3.7},
+  {ticker:'FTSC',nom:'FILTISAC',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2019,dividende:670,rendement:4.0},
+  {ticker:'FTSC',nom:'FILTISAC',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2018,dividende:630,rendement:3.8},
+  // SICABLE
+  {ticker:'CABC',nom:'SICABLE CI',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2024,dividende:1100,rendement:5.8},
+  {ticker:'CABC',nom:'SICABLE CI',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2023,dividende:1020,rendement:5.4},
+  {ticker:'CABC',nom:'SICABLE CI',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2022,dividende:950,rendement:5.0},
+  {ticker:'CABC',nom:'SICABLE CI',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2021,dividende:880,rendement:4.6},
+  {ticker:'CABC',nom:'SICABLE CI',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2020,dividende:800,rendement:4.2},
+  {ticker:'CABC',nom:'SICABLE CI',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2019,dividende:850,rendement:4.5},
+  {ticker:'CABC',nom:'SICABLE CI',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2018,dividende:820,rendement:4.3},
+  // SODE
+  {ticker:'SODE',nom:'SODE (Eau & Électricité)',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2024,dividende:650,rendement:4.3},
+  {ticker:'SODE',nom:'SODE (Eau & Électricité)',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2023,dividende:600,rendement:4.0},
+  {ticker:'SODE',nom:'SODE (Eau & Électricité)',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2022,dividende:560,rendement:3.7},
+  {ticker:'SODE',nom:'SODE (Eau & Électricité)',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2021,dividende:520,rendement:3.5},
+  {ticker:'SODE',nom:'SODE (Eau & Électricité)',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2020,dividende:480,rendement:3.2},
+  {ticker:'SODE',nom:'SODE (Eau & Électricité)',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2019,dividende:500,rendement:3.3},
+  {ticker:'SODE',nom:'SODE (Eau & Électricité)',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2018,dividende:460,rendement:3.1},
+  // UNIWAX
+  {ticker:'UNXC',nom:'UNIWAX',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2024,dividende:3200,rendement:6.2},
+  {ticker:'UNXC',nom:'UNIWAX',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2023,dividende:3000,rendement:5.8},
+  {ticker:'UNXC',nom:'UNIWAX',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2022,dividende:2800,rendement:5.4},
+  {ticker:'UNXC',nom:'UNIWAX',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2021,dividende:2500,rendement:4.8},
+  {ticker:'UNXC',nom:'UNIWAX',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2020,dividende:2200,rendement:4.3},
+  {ticker:'UNXC',nom:'UNIWAX',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2019,dividende:2400,rendement:4.6},
+  {ticker:'UNXC',nom:'UNIWAX',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2018,dividende:2100,rendement:4.1},
+  // CIE
+  {ticker:'CIEC',nom:'CIE (Électricité CI)',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2024,dividende:420,rendement:3.5},
+  {ticker:'CIEC',nom:'CIE (Électricité CI)',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2023,dividende:390,rendement:3.2},
+  {ticker:'CIEC',nom:'CIE (Électricité CI)',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2022,dividende:360,rendement:3.0},
+  {ticker:'CIEC',nom:'CIE (Électricité CI)',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2021,dividende:330,rendement:2.7},
+  {ticker:'CIEC',nom:'CIE (Électricité CI)',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2020,dividende:280,rendement:2.3},
+  {ticker:'CIEC',nom:'CIE (Électricité CI)',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2019,dividende:310,rendement:2.6},
+  {ticker:'CIEC',nom:'CIE (Électricité CI)',pays:'Côte d\'Ivoire',secteur:'Industrie & Énergie',annee:2018,dividende:290,rendement:2.4},
+  // CFAO CI
+  {ticker:'CFAOCI',nom:'CFAO Motors CI',pays:'Côte d\'Ivoire',secteur:'Distribution & Services',annee:2024,dividende:1800,rendement:4.5},
+  {ticker:'CFAOCI',nom:'CFAO Motors CI',pays:'Côte d\'Ivoire',secteur:'Distribution & Services',annee:2023,dividende:1650,rendement:4.1},
+  {ticker:'CFAOCI',nom:'CFAO Motors CI',pays:'Côte d\'Ivoire',secteur:'Distribution & Services',annee:2022,dividende:1500,rendement:3.8},
+  {ticker:'CFAOCI',nom:'CFAO Motors CI',pays:'Côte d\'Ivoire',secteur:'Distribution & Services',annee:2021,dividende:1350,rendement:3.4},
+  {ticker:'CFAOCI',nom:'CFAO Motors CI',pays:'Côte d\'Ivoire',secteur:'Distribution & Services',annee:2020,dividende:1100,rendement:2.8},
+  {ticker:'CFAOCI',nom:'CFAO Motors CI',pays:'Côte d\'Ivoire',secteur:'Distribution & Services',annee:2019,dividende:1400,rendement:3.5},
+  {ticker:'CFAOCI',nom:'CFAO Motors CI',pays:'Côte d\'Ivoire',secteur:'Distribution & Services',annee:2018,dividende:1300,rendement:3.3},
+];
+
+const FLAGS = {
+  'Côte d\'Ivoire':'🇨🇮','Sénégal':'🇸🇳','Burkina Faso':'🇧🇫','Mali':'🇲🇱',
+  'Bénin':'🇧🇯','Togo':'🇹🇬','Niger':'🇳🇪','Guinée-Bissau':'🇬🇼'
+};
+
+let FILTRE = [], sortCol = 'annee', sortDir = -1;
+let PAGE = 1; const PER_PAGE = 20;
+let chartSecteur, chartTop, chartEvol;
+
+function appliquerFiltres() {
+  const s = document.getElementById('search').value.toLowerCase();
+  const an = document.getElementById('filtre-annee').value;
+  const sec = document.getElementById('filtre-secteur').value;
+  const pays = document.getElementById('filtre-pays').value;
+  FILTRE = DONNEES.filter(d =>
+    (!s || d.ticker.toLowerCase().includes(s) || d.nom.toLowerCase().includes(s)) &&
+    (!an || d.annee == an) &&
+    (!sec || d.secteur === sec) &&
+    (!pays || d.pays === pays)
+  );
+  FILTRE.sort((a,b) => {
+    let av = a[sortCol], bv = b[sortCol];
+    if(typeof av === 'string') return sortDir * av.localeCompare(bv,'fr');
+    return sortDir * (av - bv);
+  });
+  PAGE = 1;
+  render();
+}
+
+function sortTable(col) {
+  if(sortCol === col) sortDir *= -1;
+  else { sortCol = col; sortDir = 1; }
+  document.querySelectorAll('thead th').forEach(th => {
+    th.classList.remove('sort-asc','sort-desc');
+  });
+  const cols = ['ticker','nom','pays','secteur','annee','dividende','rendement'];
+  const idx = cols.indexOf(col);
+  if(idx >= 0) {
+    const th = document.querySelectorAll('thead th')[idx];
+    th.classList.add(sortDir === 1 ? 'sort-asc' : 'sort-desc');
+  }
+  appliquerFiltres();
+}
+
+function formatDiv(v) {
+  if(v === 0) return '<span style="color:var(--texte2);font-style:italic;font-size:12px;">Pas de dividende</span>';
+  return new Intl.NumberFormat('fr-FR').format(v) + ' FCFA';
+}
+function badgeTx(r) {
+  if(r === 0) return '<span style="color:var(--texte2);font-size:12px;">—</span>';
+  if(r >= 5.5) return `<span class="badge-tx badge-haut">${r.toFixed(1)}%</span>`;
+  if(r >= 3.5) return `<span class="badge-tx badge-moyen">${r.toFixed(1)}%</span>`;
+  return `<span class="badge-tx badge-bas">${r.toFixed(1)}%</span>`;
+}
+
+function render() {
+  const total = FILTRE.length;
+  const pages = Math.ceil(total / PER_PAGE);
+  const slice = FILTRE.slice((PAGE-1)*PER_PAGE, PAGE*PER_PAGE);
+  const meta = document.getElementById('results-meta');
+  meta.innerHTML = `<b>${total}</b> entrée${total > 1 ? 's' : ''} trouvée${total > 1 ? 's' : ''}`;
+  const tbody = document.getElementById('table-body');
+  if(slice.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" class="no-data">Aucune donnée trouvée pour ces filtres.</td></tr>`;
+  } else {
+    tbody.innerHTML = slice.map(d => `
+      <tr>
+        <td><span class="td-ticker">${d.ticker}</span></td>
+        <td class="td-nom">${d.nom}</td>
+        <td><span class="td-pays"><span class="flag">${FLAGS[d.pays]||''}</span> ${d.pays}</span></td>
+        <td><span class="secteur-tag">${d.secteur}</span></td>
+        <td class="td-annee">${d.annee}</td>
+        <td class="td-div">${formatDiv(d.dividende)}</td>
+        <td class="td-tx">${badgeTx(d.rendement)}</td>
+      </tr>`).join('');
+  }
+  // pagination
+  const pagDiv = document.getElementById('pagination');
+  if(pages <= 1) { pagDiv.innerHTML = ''; return; }
+  let btns = '';
+  if(PAGE > 1) btns += `<button class="page-btn" onclick="goPage(${PAGE-1})">← Préc.</button>`;
+  for(let i = 1; i <= pages; i++) {
+    if(i === 1 || i === pages || Math.abs(i - PAGE) <= 1)
+      btns += `<button class="page-btn${i===PAGE?' active':''}" onclick="goPage(${i})">${i}</button>`;
+    else if(Math.abs(i - PAGE) === 2)
+      btns += `<span style="color:var(--texte2);padding:6px 4px">…</span>`;
+  }
+  if(PAGE < pages) btns += `<button class="page-btn" onclick="goPage(${PAGE+1})">Suiv. →</button>`;
+  pagDiv.innerHTML = btns;
+}
+
+function goPage(p) { PAGE = p; render(); window.scrollTo(0,0); }
+function resetFiltres() {
+  document.getElementById('search').value = '';
+  document.getElementById('filtre-annee').value = '';
+  document.getElementById('filtre-secteur').value = '';
+  document.getElementById('filtre-pays').value = '';
+  appliquerFiltres();
+}
+
+function buildCharts() {
+  const d2024 = DONNEES.filter(d => d.annee === 2024 && d.dividende > 0);
+  // Chart secteur
+  const secMap = {};
+  d2024.forEach(d => { secMap[d.secteur] = (secMap[d.secteur]||0) + d.dividende; });
+  const secLabels = Object.keys(secMap);
+  const secVals = secLabels.map(k => secMap[k]);
+  const colors = ['#0B4D2E','#1A6B42','#C8932A','#E8B84B','#2E6B9E','#8B4513'];
+  chartSecteur = new Chart(document.getElementById('chart-secteur'), {
+    type: 'doughnut',
+    data: { labels: secLabels, datasets: [{ data: secVals, backgroundColor: colors, borderWidth: 2, borderColor: '#fff' }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { font: { size: 11, family: 'DM Sans' }, padding: 12, boxWidth: 12 } },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${new Intl.NumberFormat('fr-FR').format(ctx.raw)} FCFA` } }
+      }
+    }
+  });
+  // Top 10 rendements
+  const top10 = [...d2024].sort((a,b) => b.rendement - a.rendement).slice(0,10);
+  chartTop = new Chart(document.getElementById('chart-top'), {
+    type: 'bar',
+    data: {
+      labels: top10.map(d => d.ticker),
+      datasets: [{
+        label: 'Rendement (%)',
+        data: top10.map(d => d.rendement),
+        backgroundColor: top10.map(d => d.rendement >= 5.5 ? '#1A5C38' : d.rendement >= 3.5 ? '#C8932A' : '#A0311E'),
+        borderRadius: 4, borderWidth: 0
+      }]
+    },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.raw.toFixed(1)}%` } } },
+      scales: {
+        x: { ticks: { callback: v => v + '%', font: { size: 11 } }, grid: { color: '#EEE' } },
+        y: { ticks: { font: { size: 11, family: 'DM Sans' } } }
+      }
+    }
+  });
+  // Evolution chart
+  const tickers = [...new Set(DONNEES.map(d => d.ticker))].sort();
+  const sel = document.getElementById('select-titre');
+  sel.innerHTML = tickers.map(t => `<option value="${t}">${t} – ${DONNEES.find(d=>d.ticker===t).nom.substring(0,20)}</option>`).join('');
+  buildEvolChart(tickers[0]);
+  sel.addEventListener('change', () => buildEvolChart(sel.value));
+}
+
+function buildEvolChart(ticker) {
+  const data = DONNEES.filter(d => d.ticker === ticker).sort((a,b)=>a.annee-b.annee);
+  if(chartEvol) chartEvol.destroy();
+  chartEvol = new Chart(document.getElementById('chart-evol'), {
+    type: 'line',
+    data: {
+      labels: data.map(d => d.annee),
+      datasets: [{
+        label: 'Dividende (FCFA)',
+        data: data.map(d => d.dividende),
+        borderColor: '#0B4D2E', backgroundColor: 'rgba(11,77,46,0.08)',
+        borderWidth: 2.5, pointRadius: 5, pointBackgroundColor: '#C8932A',
+        fill: true, tension: 0.3
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${new Intl.NumberFormat('fr-FR').format(ctx.raw)} FCFA` } } },
+      scales: {
+        y: { ticks: { callback: v => new Intl.NumberFormat('fr-FR').format(v), font: { size: 11 } }, grid: { color: '#EEE' } },
+        x: { ticks: { font: { size: 11 } } }
+      }
+    }
+  });
+}
+
+// Init
+document.getElementById('nb-societes').textContent = new Set(DONNEES.map(d=>d.ticker)).size;
+document.getElementById('nb-entrees').textContent = DONNEES.length;
+['search','filtre-annee','filtre-secteur','filtre-pays'].forEach(id => {
+  document.getElementById(id).addEventListener('input', appliquerFiltres);
+  document.getElementById(id).addEventListener('change', appliquerFiltres);
+});
+appliquerFiltres();
+window.addEventListener('load', buildCharts);
+</script>
+</body>
+</html>
